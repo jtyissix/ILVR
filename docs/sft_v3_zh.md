@@ -8,17 +8,11 @@
 bash scripts/v3/launch.sh
 ```
 
-提交前查看命令和路径，不提交作业、不激活环境、不读取训练数据：
-
-```bash
-bash scripts/v3/launch.sh --dry-run
-```
-
 脚本按 `SFT1 → afterok → SFT2 → afterok → SFT3` 提交三个单机、四 GPU 作业；CPU 数为 20/64/20，分区为 `a01,h01`，排除 `g55,g89`，沿用 v2 设置。资源调整在三个 sbatch 文件的 `#SBATCH` 中完成。各作业只执行一次 Python 入口，由入口启动 torchrun，勿额外套一层 torchrun。
 
-默认激活 `/home/fit/renjujty/WORK/anaconda3/etc/profile.d/conda.sh` 的 `ilvr` 环境。项目根目录由 launch.sh 自动定位；日志自动写入 `ILVR/logs/v3/stdout.<jobid>.sftN_v3` 和对应 stderr。支持 `ILVR_ROOT`、`ILVR_LOG_DIR`、`ILVR_CONDA_SH`、`ILVR_CONDA_ENV`、`SFT1_CONFIG`、`SFT2_CONFIG`、`SFT3_CONFIG` 环境变量覆盖。launch.sh 可以从任意工作目录调用。
+三个 sbatch 文件以 v2 为基础，只替换最后的 Python 训练命令。作业名仍为 `sft1`、`sft2`、`sft3`；stdout/stderr 路径与文件名完全沿用 v2：`/home/fit/renjujty/WORK/log/stdout.%j.sft1`、`stderr.%j.sft1`，另两阶段对应 `sft2`、`sft3`。环境仍通过 `source /home/fit/renjujty/WORK/anaconda3/bin/activate` 和 `conda activate ilvr` 激活，工作目录仍为 `/home/fit/renjujty/jty/ilvr-train/ILVR/`。
 
-提交前只检查三个 JSON 的路径衔接和结构参数，不加载模型或数据。前置作业失败时，后续依赖不会执行；`--kill-on-invalid-dep=yes` 使无效依赖不无限挂起。中途提交失败会输出已提交 job ID，不自动重提或取消其他作业。
+launch.sh 沿用 v2 的三次 `sbatch --parsable` 和 `afterok` 链路，仅增加切换到脚本所在目录，便于从项目根目录调用。提交端不激活 conda、不运行 Python、不重定向日志，不使用额外 common.sh 或环境变量覆盖层。该入口不接收参数；旧版新增的 `--dry-run` 已移除，传入时直接报错退出，不会提交作业。前置作业失败时后续依赖不会执行，提交命令失败时按 v2 的 `set -e` 退出。
 
 每个作业运行 `sft_v3.pipeline`，产生独立 run ID。训练及导出成功后，必须有本次运行的 `completion.json`，且 `finished_all_epochs=true`、epoch 数正确、导出文件存在，才返回成功放行下一阶段。旧完成标记不能放行新作业。依赖链要求 `mode=train`、`max_steps=null`；smoke 或部分训练使用下面的独立入口。
 

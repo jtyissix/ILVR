@@ -142,7 +142,7 @@ def bash_environment():
     return executable, environment
 
 
-def test_shell_syntax_and_dry_run_from_another_directory(tmp_path, bash_environment):
+def test_shell_syntax_and_removed_dry_run_cannot_submit(tmp_path, bash_environment):
     bash, environment = bash_environment
     scripts = PROJECT_ROOT / 'scripts/v3'
     for script in scripts.iterdir():
@@ -150,39 +150,36 @@ def test_shell_syntax_and_dry_run_from_another_directory(tmp_path, bash_environm
         assert result.returncode == 0, result.stderr
     result = subprocess.run([bash, str(scripts / 'launch.sh'), '--dry-run'], cwd=tmp_path, env=environment,
                             capture_output=True, text=True, encoding='utf-8')
-    assert result.returncode == 0, result.stderr
-    assert result.stderr.count('sbatch ') == 3
-    assert '--dependency=afterok:DRY_sft1' in result.stderr
-    assert '--dependency=afterok:DRY_sft2' in result.stderr
+    assert result.returncode == 2, result.stderr
+    assert 'no arguments' in result.stderr
 
 
 @pytest.mark.parametrize('fail_stage', ['', 'sft2', 'sft3'])
 def test_real_launch_with_mock_sbatch_success_and_submission_failure(tmp_path, bash_environment, fail_stage):
     bash, environment = bash_environment
-    conda = tmp_path / 'conda.sh'
-    conda.write_text('conda() { :; }\npython() { :; }\n', encoding='utf-8')
     log = tmp_path / 'submissions.txt'
-    environment.update(ILVR_CONDA_SH=str(conda), ILVR_LOG_DIR=str(tmp_path / 'logs'),
-                       ILVR_TEST_SUBMISSIONS=str(log), ILVR_TEST_FAIL=fail_stage)
+    environment.update(ILVR_TEST_SUBMISSIONS=str(log), ILVR_TEST_FAIL=fail_stage)
     command = '''
 sbatch() {
   local script="${@: -1}" stage
   stage="${script##*/}"
+  [[ -f "$script" ]] || return 8
   printf '%s\n' "$*" >> "$ILVR_TEST_SUBMISSIONS"
   if [[ "$stage" == "$ILVR_TEST_FAIL" ]]; then return 9; fi
-  case "$stage" in sft1) printf '101;cluster\n';; sft2) printf '102;cluster\n';; sft3) printf '103;cluster\n';; esac
+  case "$stage" in sft1) printf '101\n';; sft2) printf '102\n';; sft3) printf '103\n';; esac
 }
 export -f sbatch
 bash "$1"
 '''
     result = subprocess.run([bash, '-c', command, '_', str(PROJECT_ROOT / 'scripts/v3/launch.sh')],
                             cwd=tmp_path, env=environment, capture_output=True, text=True, encoding='utf-8')
-    assert result.returncode == (1 if fail_stage else 0), result.stderr
+    assert result.returncode == (9 if fail_stage else 0), result.stderr
     submissions = log.read_text(encoding='utf-8').splitlines()
     assert len(submissions) == (2 if fail_stage == 'sft2' else 3)
     assert '--dependency=afterok:101' in submissions[1]
     if len(submissions) == 3:
         assert '--dependency=afterok:102' in submissions[2]
-    assert 'SFT1 v3: 101' in result.stdout
-    if fail_stage:
-        assert 'already submitted' in result.stderr
+    assert all('--output' not in line and '--error' not in line for line in submissions)
+    if not fail_stage:
+        assert 'Train1: 101' in result.stdout
+        assert 'Train3: 103 (afterok:102)' in result.stdout
