@@ -11,7 +11,7 @@ if __package__ in (None, ""):
 DATASET_DIR = "/home/fit/renjujty/WORK/jty/dataset/lm-eval/"
 MODEL_DIR = r"/home/fit/renjujty/WORK/jty/ilvr-tmp/sft2_offload/export/"  # 或训练导出目录，自动定位其中的 backbone/
 MODEL_KIND = "auto"              # auto / base / trained；auto 识别 SFT-II / SFT3 导出
-ONLY_DATASETS = ['emma','scienceqa']          # 全测用 ['all']；例如 ['mmvp', 'mathvista', 'hrbench']
+ONLY_DATASETS = ['blink','visulogic','visualpuzzles']          # 全测用 ['all']；例如 ['mmvp', 'mathvista', 'hrbench']
 EXCLUDE_DATASETS = []            # 两者必须恰好一个非空，例如 ONLY=[]、EXCLUDE=['seedbench']
 OUTPUT_DIR = "D:\\学习资料\\Research@SIGS\\latent_exp\\eval"
 RUN_NAME = "sft3eval"          # 区分模型；修改配置也会自动分配不同的结果子目录

@@ -1,5 +1,7 @@
 # [ACL'26 Oral] ILVR: Interleaved Latent Visual Reasoning with Selective Perceptual Modeling
 
+**SFT v2:** See [新版一、二阶段训练指南](docs/sft_v2_zh.md) for full-history interaction without the separate question-image branch, per-subtask epoch frequencies, SFT2 CPU optimizer offload, and direct reuse of prepared data. Edit `configs/sft_v2/sft1.json` / `sft2.json`, then run `python -m sft_v2.sft1.run` / `python -m sft_v2.sft2.run`.
+
 **SFT-III latent relaxation:** See [第三阶段训练指南](docs/sft3_relaxation_zh.md) for backbone-only text CE with autoregressive 4/3/16 latent blocks and optional distance-weighted anti-collapse loss. Set `stage2_path`, `prepared_dir`, `collapse_targets` (`0`, `1`, `12`, `123`, `23`, etc.) and `collapse_weight` in `configs/sft3/relaxation.json`, then run `python run_sft3.py`.
 
 **SFT-II continuation from warm-up:** See [第二阶段训练指南](docs/sft2_training_zh.md) for the single stream of 4 action latents, 3 helper-conditioned interaction tokens and 16 visual latents with supervised latent start/end boundaries, four training losses, offline teacher targets, and complete checkpoint resume. Set the stage-I export and data paths in `configs/sft2/latent.json`, then run `python run_sft2.py`.
