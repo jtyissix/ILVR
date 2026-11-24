@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#SBATCH -J sft2_v3
+#SBATCH -N 1
+#SBATCH -x g55,g89
+#SBATCH -p a01,h01
+#SBATCH -c 64
+#SBATCH --no-requeue
+#SBATCH --gres=gpu:4
+#SBATCH --ntasks-per-node=1
+set -euo pipefail
+ILVR_ROOT="${ILVR_ROOT:-/home/fit/renjujty/jty/ilvr-train/ILVR}"
+source "$ILVR_ROOT/scripts/v3/common.sh"
+python -m sft_v3.pipeline sft2 --config "${SFT2_CONFIG:-$ILVR_ROOT/configs/sft_v3/sft2.json}"

@@ -1,0 +1,27 @@
+#!/bin/bash
+#SBATCH -J sft2
+#SBATCH -N 1
+#SBATCH -p a01,h01
+#SBATCH -x g55,g89
+#SBATCH -c 64
+#SBATCH -o /home/fit/renjujty/WORK/log/stdout.%j.sft2
+#SBATCH -e /home/fit/renjujty/WORK/log/stderr.%j.sft2
+#SBATCH --no-requeue
+#SBATCH --gres=gpu:4
+#SBATCH --ntasks-per-node=1 #根据实际情况设置
+set -e
+source /home/fit/renjujty/WORK/anaconda3/bin/activate
+conda activate ilvr
+#cd /home/fit/renjujty/WORK/datacomp/
+#cd /home/fit/renjujty/WORK/nsdi27/vit-tokenizer/
+export HF_ENDPOINT=https://hf-mirror.com
+#conda activate vitainfer
+#cd /home/fit/renjujty/WORK/vocalnet/
+#cd /home/fit/renjujty/jty/vita/infer/aux/
+#python aux_llama.py
+#python omni_speech/infer/baseline_test/aux_quality_llama.py
+#python download_upstream.py --scale small --data_dir /WORK/PUBLIC/data/datacomp/small/
+#bash train_rvq.sh /home/fit/renjujty/WORK/jty/qw25vl32bvit/ /WORK/PUBLIC/data/datacomp/small/shards/ /home/fit/renjujty/WORK/jty/vitcodebook/ `date +'%Y%m%d_%H%M%S'`
+#python eval_mme.py --model-dir /home/fit/renjujty/WORK/qwen25vl32b/ --videomme-path /home/fit/renjujty/WORK/jty/dataset/videomme/ --output-dir runs/videomme_after_merger_no_cosine_eval --checkpoint /home/fit/renjujty/WORK/jty/vitcodebook/20260712_221315/checkpoint_step_00005000.pt --on-error skip
+cd /home/fit/renjujty/jty/ilvr-train/ILVR/
+python -m sft_v2.sft2.run
