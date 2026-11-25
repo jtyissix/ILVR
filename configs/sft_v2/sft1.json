@@ -79,7 +79,7 @@
   "log_steps": 1,
   "max_steps": null,
   "smoke_steps": 2,
-  "resume": null,
+  "resume": "/home/fit/renjujty/jty/ilvr-train/ILVR/outputs/sft1_v2/checkpoints/global_step00004200/",
   "subtask_fields": {
     "comt": "type",
     "refocus": "source",
