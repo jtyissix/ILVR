@@ -18,7 +18,10 @@ from ..sampling import SamplingPlan
 from .checkpoint import export_warmup, load_training, resume_signature, save_training
 from .config import DEFAULT_CONFIG, WarmupConfig, validate_local_inputs
 from src.sft1.zero2 import check_zero2_version, install_ordered_zero2
+import shutil
 
+# Disable sendfile-based fast copy on shared filesystems.
+shutil._USE_CP_SENDFILE = False
 
 def primary_call(function):
     """Broadcast startup failures so other ranks do not wait forever at a barrier."""
