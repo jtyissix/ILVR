@@ -21,7 +21,10 @@ from src.sft2.train import LOSS_NAMES, combined_loss, loss_weights, optimizer_gr
 from .config import DEFAULT_CONFIG, Stage2Config, configure_deepspeed, validate_local_inputs
 from src.sft2_offload.zero2 import install_ordered_offload
 from src.sft2_offload.numerics import NumericalGuard
+import shutil
 
+# Disable sendfile-based fast copy on shared filesystems.
+shutil._USE_CP_SENDFILE = False
 
 def create_optimizer(student, config):
     from deepspeed.ops.adam import DeepSpeedCPUAdam
