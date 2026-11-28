@@ -81,7 +81,7 @@
   "execution": "incremental",
   "num_workers": 4,
   "prefetch_factor": 2,
-  "seed": 42,
+  "seed": 37,
   "save_steps": 100,
   "log_steps": 1,
   "max_steps": null,
