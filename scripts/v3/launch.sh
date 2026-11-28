@@ -15,7 +15,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 #JOB2=$(sbatch --parsable \
 #    --dependency=afterok:$JOB1 \
 #    sft2)
-JOB2=(sbatch --parsable sft2)
+JOB2=$(sbatch --parsable sft2)
 # 第二个任务成功后，运行第三个
 JOB3=$(sbatch --parsable \
     --dependency=afterok:$JOB2 \
