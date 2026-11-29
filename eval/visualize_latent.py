@@ -6,19 +6,19 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # ===================== 只修改此配置区 =====================
-EVAL_ROOT = Path(__file__).resolve().parents[2] / "eval"
+EVAL_ROOT = "/home/fit/renjujty/WORK/jty/ilvr-train/ILVR/outputs"
 RUN_NAME = "sft3eval"             # qwen25vl7b / sftiieval / sft3eval
-DATASET = "mmstar"               # 每次一个数据集、一个文件
+DATASET = "mmvp"               # 每次一个数据集、一个文件
 INFERENCE_ID = "00000001"
 SCORE_ID = "00000001"
-RECORD_KIND = "scores"           # scores / predictions；不能混用两目录的编号
-FILE_ID = "00001365"             # 文件名！也可填 1365 或 "00001365.json"
+RECORD_KIND = "predictions"           # scores / predictions；不能混用两目录的编号
+FILE_ID = "00000197"             # 文件名！也可填 1365 或 "00001365.json"
 
 DATASET_DIR = "/home/fit/renjujty/WORK/jty/dataset/lm-eval"
-MODEL_DIR = None                 # None 使用该次 inference_config.json 中的模型路径
+MODEL_DIR = "/home/fit/renjujty/WORK/jty/ilvr-train/ILVR/outputs/sft3_relaxation/export/"                # None 使用该次 inference_config.json 中的模型路径
 DEVICE = "cuda:0"
-LAYERS = [-4, -3, -2, -1]        # decoder 层，负数从末尾数；"all" 为所有层
-OUTPUT_DIR = Path(__file__).resolve().parent.parent / "outputs/latent_attention"
+LAYERS = [-17, -7, -4, -2]        # decoder 层，负数从末尾数；"all" 为所有层
+OUTPUT_DIR = "outputs/latent_attention"
 OVERLAY_ALPHA = 0.65
 DISPLAY_MAX_SIDE = 1024          # 仅限制导出 PNG 大小，不改变模型输入分辨率
 VALIDATE_ONLY = False           # True 只检查文件/样本/图片路径，不加载模型
