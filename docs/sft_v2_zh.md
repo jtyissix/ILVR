@@ -1,5 +1,35 @@
 # SFT v2：完整历史 interaction 与 subtask 配比
 
+## Detach 训练入口
+
+SFT1、SFT2 都支持 JSON 布尔字段 `detach_history`，默认 `false`，保持原来的完整回传。设置为 `true` 时，只截断 interaction 读取的全部历史的最终层 hidden states，不改变前向数值、不冻结 backbone，也不截断 decoder 自身缓存或 SFT2 action/visual latent 递推。Interaction 参数及 SFT1 adapter 仍正常训练。SFT3 已移除 interaction，配置不包含这个字段；它继续训练相应 SFT2 的导出。
+
+在服务器 ILVR 根目录执行以下二选一入口：
+
+```bash
+# 从原始 backbone 开始：detach SFT1 -> detach SFT2 -> SFT3
+bash scripts/v2/fix/launch.sh
+
+# 复用已训练的非 detach SFT1：detach SFT2 -> SFT3
+bash scripts/v2/fix/launch_from_sft2.sh
+```
+
+两套入口采用原有 sbatch/conda/资源框架和 `afterok` 依赖。新脚本的作业名、stdout/stderr 文件名区分版本及方案。所有配置位于 `configs/sft_v2/fix/`，SFT1/SFT2 的 `detach_history` 已设为 `true`，`resume` 均为 `null`。原入口和原输出目录不被这两套方案覆盖。
+
+| 方案 | 配置文件 | 输出目录 |
+| --- | --- | --- |
+| 从头 SFT1 | `sft1.json` | `outputs/sft1_v2_detach` |
+| 从头 SFT2 | `sft2.json` | `outputs/sft2_v2_detach` |
+| 从头 SFT3 | `sft3.json` | `outputs/sft3_v2_detach` |
+| 复用 SFT1 后的 SFT2 | `sft2_reuse_sft1.json` | `outputs/sft2_v2_detach_reuse_sft1` |
+| 复用方案的 SFT3 | `sft3_reuse_sft1.json` | `outputs/sft3_v2_detach_reuse_sft1` |
+
+完整链的 SFT2 从新 `outputs/sft1_v2_detach/export` 初始化；复用链的 `warmup_path` 保留创建 fix 配置时原 `configs/sft_v2/sft2.json` 的路径，当前为 `outputs/sft1_v2/export`。如服务器旧模型实际位置有变化，修改 `sft2_reuse_sft1.json` 的 `warmup_path`。各方案 SFT3 均指向自己对应的 SFT2 `output_dir/export`。
+
+Prepared 数据、subtask 采样和 teacher 缓存沿用原配置：有 teacher 缓存时继续复用，不会因为打开 detach 重建；从头训练这里指重训 SFT1/SFT2/SFT3，不指重做数据或 teacher。旧非 detach SFT1 export 可直接作为 detach SFT2 的初始化，模型结构和权重 shape 不变。
+
+`train_config.json`、`run_info.json` 和组件导出记录 `detach_history`。优化器续训签名包含打开 detach 后的训练语义，因此不能把非 detach 优化器 checkpoint 当作 detach 的精确续训；关闭 detach 时仍兼容原来没有这个字段的签名。使用现有 SFT1 export 开始新的 SFT2 训练不受此限制。
+
 新代码位于 `sft_v2/sft1`、`sft_v2/sft2`，配置为 `configs/sft_v2/sft1.json`、`configs/sft_v2/sft2.json`。下面的命令均在 ILVR 根目录执行，沿用原训练环境及 vendored Transformers。
 
 ## 模型变化

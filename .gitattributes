@@ -2,3 +2,4 @@
 /eval/** text=auto eol=lf
 /requirements-eval.txt text eol=lf
 /scripts/v3/** text eol=lf
+/scripts/v2/fix/** text eol=lf

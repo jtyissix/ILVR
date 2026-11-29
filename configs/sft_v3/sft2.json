@@ -62,6 +62,7 @@
   "fusion_heads": 8,
   "fusion_ffn_dim": 4096,
   "image_branch_enabled": false,
+  "detach_history": false,
   "action_latents": 4,
   "visual_latents": 16,
   "pool_grid": 4,

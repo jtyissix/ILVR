@@ -14,10 +14,15 @@ def decoder_kv_kwargs(decoder, config):
 
 
 def cache_interaction(module, decoder, cache, batch, rows, before, latents, config, capture=False):
-    """Only the selected rows' valid prefix is visible; K/V remain differentiable."""
+    """Read the causal prefix; optionally stop gradients through this KV read only."""
     if cache is None or not 1 <= config.kv_cache_layer <= len(cache):
         raise ValueError('Interaction requires the configured decoder layer cache')
     keys, values = cache[config.kv_cache_layer - 1]
+    if config.detach_history:
+        # Do not replace/detach the decoder's own cache. Only the interaction
+        # receives detached views, including during activation checkpoint replay.
+        keys = tuple(key.detach() for key in keys)
+        values = tuple(value.detach() for value in values)
     count = len(keys)
     if not count or len(values) != count or sum(k.shape[2] for k in keys) != before:
         raise ValueError('Interaction cache must cover exactly the computed causal prefix')

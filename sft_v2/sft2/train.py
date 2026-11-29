@@ -131,7 +131,8 @@ def train(config):
             "warmup_fingerprint": source, "teacher_fingerprint": teacher_hash,
             "dataset_sha256": dataset_hash, "signature": signature, "loss_weights": weights,
             "loss_normalization": "separate global accumulation-window denominators",
-            "helper_prior": "ground_truth_pooled_helper_features", "execution": config.execution})
+            "helper_prior": "ground_truth_pooled_helper_features", "execution": config.execution,
+            "detach_history": config.detach_history})
     if rank() == 0:
         print(json.dumps({"stage": "sft2_offload_ready", **memory_budget(student, visual)}), flush=True)
     engine.train()

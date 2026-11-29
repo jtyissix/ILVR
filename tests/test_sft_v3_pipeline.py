@@ -146,6 +146,8 @@ def test_shell_syntax_and_removed_dry_run_cannot_submit(tmp_path, bash_environme
     bash, environment = bash_environment
     scripts = PROJECT_ROOT / 'scripts/v3'
     for script in scripts.iterdir():
+        if not script.is_file():
+            continue
         result = subprocess.run([bash, '-n', str(script)], env=environment, capture_output=True, text=True, encoding='utf-8')
         assert result.returncode == 0, result.stderr
     result = subprocess.run([bash, str(scripts / 'launch.sh'), '--dry-run'], cwd=tmp_path, env=environment,
@@ -175,11 +177,12 @@ bash "$1"
                             cwd=tmp_path, env=environment, capture_output=True, text=True, encoding='utf-8')
     assert result.returncode == (9 if fail_stage else 0), result.stderr
     submissions = log.read_text(encoding='utf-8').splitlines()
-    assert len(submissions) == (2 if fail_stage == 'sft2' else 3)
-    assert '--dependency=afterok:101' in submissions[1]
-    if len(submissions) == 3:
-        assert '--dependency=afterok:102' in submissions[2]
+    # The existing launcher starts from the already-trained SFT1 export.
+    assert len(submissions) == (1 if fail_stage == 'sft2' else 2)
+    assert submissions[0] == '--parsable sft2'
+    if len(submissions) == 2:
+        assert '--dependency=afterok:102' in submissions[1]
     assert all('--output' not in line and '--error' not in line for line in submissions)
     if not fail_stage:
-        assert 'Train1: 101' in result.stdout
+        assert 'Train1:' not in result.stdout
         assert 'Train3: 103 (afterok:102)' in result.stdout

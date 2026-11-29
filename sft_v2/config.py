@@ -6,6 +6,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def validate_sampling(config):
+    if not isinstance(config.detach_history, bool):
+        raise ValueError("detach_history must be boolean")
     if config.image_branch_enabled is not False:
         raise ValueError("sft_v2 removes the original-image branch; image_branch_enabled must be false")
     sources = {source['name'] for source in config.sources}

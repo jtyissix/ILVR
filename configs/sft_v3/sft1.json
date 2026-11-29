@@ -61,6 +61,7 @@
   "fusion_heads": 8,
   "fusion_ffn_dim": 4096,
   "image_branch_enabled": false,
+  "detach_history": false,
   "adapter_layers": 2,
   "adapter_slots": 16,
   "interaction_tokens": 3,

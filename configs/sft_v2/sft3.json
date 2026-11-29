@@ -19,7 +19,7 @@
   "interaction_tokens": 3,
   "visual_latents": 16,
   "collapse_targets": "0",
-  "collapse_weight": 0.2,
+  "collapse_weight": 0,
   "collapse_margin": 0.8,
   "collapse_alpha": 1.0,
   "collapse_epsilon": 0.1,

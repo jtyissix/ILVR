@@ -14,6 +14,9 @@ from src.interaction.distributed import rank, world
 
 def resume_signature(config, dataset_hash, source_hash):
     values = config.to_dict()
+    # Missing in older checkpoints means the original differentiable history.
+    if not values.get("detach_history", False):
+        values.pop("detach_history", None)
     # Runtime/logging/stop controls may change; training semantics and world size may not.
     for key in ("output_dir", "resume", "max_steps", "smoke_steps", "mode", "save_steps", "log_steps",
                 "num_workers", "prefetch_factor", "model_path", "prepared_dir", "gpu_ids", "num_gpus",
@@ -129,6 +132,7 @@ def export_warmup(engine, visual, processor, output, config, source_hash):
             json_write(output / "interaction_config.json", {
                 "format": "sft1-interaction-full-history-v2", "class": "sft_v2.modules.InteractionCore",
                 "history_policy": "all_valid_decoder_states_before_interaction_v1",
+                "detach_history": config.detach_history,
                 "kwargs": {"hidden_size": hidden_size, "dim": config.fusion_dim,
                            "heads": config.fusion_heads, "ffn_dim": config.fusion_ffn_dim,
                            "slots": config.adapter_slots, "interaction_tokens": config.interaction_tokens},

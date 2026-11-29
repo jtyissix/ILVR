@@ -13,6 +13,7 @@ class WarmupConfig(BaseConfig):
     deepspeed: str = 'configs/sft_v3/zero2.json'
     kv_cache_layer: int = 21  # 1-based: 21 reads cache[20]
     image_branch_enabled: bool = False
+    detach_history: bool = False
     subtask_frequencies: dict = field(default_factory=dict)
     subtask_fields: dict = field(default_factory=dict)
     subtask_index: str | None = None

@@ -19,6 +19,9 @@ FORMAT = "sft2-kv-cache-v3"
 
 def resume_signature(config, dataset_hash, warmup_hash, teacher_hash):
     values = config.to_dict()
+    # Keep old non-detached resumes compatible, but reject a changed gradient rule.
+    if not values.get("detach_history", False):
+        values.pop("detach_history", None)
     for key in ("output_dir", "resume", "max_steps", "smoke_steps", "mode", "save_steps", "log_steps",
                 "num_workers", "prefetch_factor", "prepared_dir", "gpu_ids", "num_gpus",
                 "prepare_workers", "prepare_log_seconds", "warmup_path", "teacher_cache_dir"):
@@ -105,7 +108,8 @@ def export_stage2(engine, visual, processor, output, config, warmup_hash, teache
             processor.save_pretrained(backbone)
             save_file(_cpu_state(student.interaction), str(output / "interaction.safetensors"))
             interaction_config = json.loads((Path(config.warmup_path) / "interaction_config.json").read_text(encoding="utf-8"))
-            interaction_config.update(format="sft2-interaction-kv-cache-v3", file="interaction.safetensors")
+            interaction_config.update(format="sft2-interaction-kv-cache-v3", file="interaction.safetensors",
+                                      detach_history=config.detach_history)
             json_write(output / "interaction_config.json", interaction_config)
             auxiliary = output / "auxiliary_decoder"
             auxiliary.mkdir(exist_ok=True)

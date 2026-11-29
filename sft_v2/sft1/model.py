@@ -95,7 +95,8 @@ class WarmupModel(nn.Module):
         process(embeds[:, :first], 0, first)
         for event_index, pos in enumerate(boundaries):
             entries = events[pos]
-            texts = [prefix_history(chunks, row, pos, batch["attention_mask"]) for row, _, segment in entries]
+            texts = [prefix_history(chunks, row, pos, batch["attention_mask"],
+                                    detach=self.recipe.detach_history) for row, _, segment in entries]
             helpers = [memories[row][segment["image_index"]] for row, _, segment in entries]
             text = pad_sequence([t if len(t) else embeds.new_zeros(1, embeds.shape[-1]) for t in texts],
                                 batch_first=True)

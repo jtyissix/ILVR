@@ -15,6 +15,7 @@ class Stage2Config(BaseConfig):
     output_dir: str = 'outputs/sft2_v2'
     deepspeed: str = 'configs/sft_v2/zero2_offload.json'
     image_branch_enabled: bool = False
+    detach_history: bool = False
     subtask_frequencies: dict = field(default_factory=dict)
     subtask_fields: dict = field(default_factory=dict)
     subtask_index: str | None = None

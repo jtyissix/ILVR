@@ -186,7 +186,8 @@ class LatentModel(nn.Module):
         for event_index, position in enumerate(boundaries):
             entries = interactions_at.get(position, [])
             if entries:
-                texts = [prefix_history(chunks, row, position, batch["attention_mask"]) for row, _, segment in entries]
+                texts = [prefix_history(chunks, row, position, batch["attention_mask"],
+                                        detach=self.recipe.detach_history) for row, _, segment in entries]
                 text = pad_sequence([value if len(value) else embeds.new_zeros(1, embeds.shape[-1]) for value in texts],
                                     batch_first=True)
                 text_mask = torch.arange(text.shape[1], device=embeds.device)[None] < torch.tensor(

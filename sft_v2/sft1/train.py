@@ -162,7 +162,8 @@ def train(config):
             "effective_batch": world() * config.micro_batch_size * config.gradient_accumulation_steps,
             "total_optimizer_steps": total_steps, "step_limit": config.step_limit,
             "initial_backbone_fingerprint": source, "dataset_sha256": dataset_hash, "signature": signature,
-            "loss": "supervised_text_ce_only", "execution": config.execution})
+            "loss": "supervised_text_ce_only", "execution": config.execution,
+            "detach_history": config.detach_history})
     engine.train()
     last_saved = -1
     stop = config.step_limit is not None and engine.global_steps >= config.step_limit

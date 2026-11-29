@@ -15,6 +15,9 @@ from ..config import interaction_kwargs
 
 def resume_signature(config, dataset_hash, source_hash):
     values = config.to_dict()
+    # Missing in older checkpoints means the original differentiable history.
+    if not values.get("detach_history", False):
+        values.pop("detach_history", None)
     # Runtime/logging/stop controls may change; training semantics and world size may not.
     for key in ("output_dir", "resume", "max_steps", "smoke_steps", "mode", "save_steps", "log_steps",
                 "num_workers", "prefetch_factor", "model_path", "prepared_dir", "gpu_ids", "num_gpus",
@@ -130,6 +133,7 @@ def export_warmup(engine, visual, processor, output, config, source_hash):
             json_write(output / "interaction_config.json", {
                 "format": "sft1-interaction-kv-cache-v3", "class": "sft_v3.modules.InteractionCore",
                 "history_policy": "selected_layer_post_rope_kv_before_interaction_v3",
+                "detach_history": config.detach_history,
                 "kv_cache_layer": config.kv_cache_layer,
                 "kwargs": interaction_kwargs(config, student.model_config, config.adapter_slots),
                 "slots": config.adapter_slots, "position_encoding": POSITION_ENCODING,
