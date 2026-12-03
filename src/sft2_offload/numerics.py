@@ -1,7 +1,8 @@
 """Synchronized finite checks and detached diagnostics, local to CPU offload.
 
 Collectives run at fixed microbatch boundaries, never in variable-length
-trajectories or gradient hooks. No NaN replacement or skipped updates.
+trajectories or gradient hooks. Optional gradient failures invalidate the whole
+accumulation window; input/model/optimizer corruption always remains fatal.
 """
 from __future__ import annotations
 
@@ -34,8 +35,13 @@ def clean_json(value):
 
 
 class NumericalGuard:
-    def __init__(self, output, device):
+    def __init__(self, output, device, skip_nonfinite_gradients=False):
+        if not isinstance(skip_nonfinite_gradients, bool):
+            raise ValueError("skip_nonfinite_gradients must be boolean")
         self.device = torch.device(device)
+        self.skip_nonfinite_gradients = skip_nonfinite_gradients
+        self.window_invalid = False
+        self.window_first_failure = None
         self.rank = dist.get_rank() if dist.is_initialized() else 0
         self.directory = Path(output) / "numerics"
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -44,6 +50,15 @@ class NumericalGuard:
         self.context = {}
         self.observations = {}
         self.gradients = []
+
+    def begin_window(self):
+        """Reset only after the previous window's native engine.step completed.
+
+        begin() is per microbatch and deliberately does NOT clear this latch.
+        There is no sample blacklist: future occurrences are evaluated anew.
+        """
+        self.window_invalid = False
+        self.window_first_failure = None
 
     def write(self, record):
         record = clean_json({"run_id": self.run_id, "rank": self.rank,
@@ -141,19 +156,46 @@ class NumericalGuard:
         if gradients:
             grad_stats, bad_gradients = self.gradient_summary()
             bad.extend(bad_gradients)
-        flag = torch.tensor(int(bool(bad)), device=self.device, dtype=torch.int32)
+        def recoverable(name):
+            if stage == "backward":
+                return name.startswith(("raw_gradient:", "accumulated_gradient:", "partition_gradient:"))
+            return stage == "before_update" and name.startswith("gradient_partition.")
+
+        # A clean rank must learn whether a remote failure is fatal, rather
+        # than deciding from its empty local list and continuing alone.
+        fatal = any(not self.skip_nonfinite_gradients or not recoverable(name) for name in bad)
+        flag = torch.tensor([int(bool(bad)), int(fatal)], device=self.device, dtype=torch.int32)
         if dist.is_initialized():
             dist.all_reduce(flag, op=dist.ReduceOp.MAX)
-        failed = bool(flag.item())
+        failed, fatal_any_rank = map(bool, flag.cpu().tolist())
+        skip = failed and not fatal_any_rank
+        if skip:
+            self.window_invalid = True
+            if self.window_first_failure is None:
+                self.window_first_failure = {
+                    "stage": stage, "microbatch": self.context.get("microbatch"),
+                    "local_nonfinite": bad[:32], "local_nonfinite_count": len(bad),
+                    "record_ids": self.context.get("record_ids", []),
+                    "source_lines": self.context.get("source_lines", []),
+                }
+        policy = ({"window_invalid": self.window_invalid,
+                   "failure_action": "skip_window" if skip else "abort" if failed else None}
+                  if self.skip_nonfinite_gradients else {})
         record = self.write({"stage": stage, "failed_any_rank": failed,
                              "local_nonfinite": bad[:32], "local_nonfinite_count": len(bad),
-                             "tensor_ranges": stats, "gradient_top5": grad_stats, **(extra or {})})
+                             "tensor_ranges": stats, "gradient_top5": grad_stats, **policy, **(extra or {})})
         if failed:
-            failure = self.directory / f"failure-{self.run_id}-rank-{self.rank:05d}.json"
+            # Recoverable failures recur within/across windows. Keep each
+            # occurrence instead of overwriting the original fatal filename.
+            suffix = f"-{record['time_ns']}-{stage}" if skip else ""
+            failure = self.directory / f"failure-{self.run_id}{suffix}-rank-{self.rank:05d}.json"
             failure.write_text(json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+            if skip:
+                return False
             raise FloatingPointError(
                 f"SFT-II offload non-finite at {stage}; all ranks stop without saving a checkpoint. "
                 f"Local tensors: {bad[:5]}; diagnostics: {failure}")
+        return True
 
     def check_state(self, optimizer, stage):
         """Scan state without full-size temporaries; a bad update cannot roll back."""

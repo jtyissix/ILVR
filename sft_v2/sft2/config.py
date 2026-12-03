@@ -16,12 +16,15 @@ class Stage2Config(BaseConfig):
     deepspeed: str = 'configs/sft_v2/zero2_offload.json'
     image_branch_enabled: bool = False
     detach_history: bool = False
+    skip_nonfinite_gradients: bool = False
     subtask_frequencies: dict = field(default_factory=dict)
     subtask_fields: dict = field(default_factory=dict)
     subtask_index: str | None = None
 
     def validate(self):
         super().validate()
+        if not isinstance(self.skip_nonfinite_gradients, bool):
+            raise ValueError('skip_nonfinite_gradients must be boolean')
         return validate_sampling(self)
 
     def resolve_paths(self, root=PROJECT_ROOT):

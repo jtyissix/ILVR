@@ -17,12 +17,15 @@ class Stage2Config(BaseConfig):
     kv_cache_layer: int = 21  # 1-based: 21 reads cache[20]
     image_branch_enabled: bool = False
     detach_history: bool = False
+    skip_nonfinite_gradients: bool = False
     subtask_frequencies: dict = field(default_factory=dict)
     subtask_fields: dict = field(default_factory=dict)
     subtask_index: str | None = None
 
     def validate(self):
         super().validate()
+        if not isinstance(self.skip_nonfinite_gradients, bool):
+            raise ValueError('skip_nonfinite_gradients must be boolean')
         validate_kv_layer(self)
         return validate_sampling(self)
 

@@ -21,6 +21,7 @@ from src.sft2.train import LOSS_NAMES, combined_loss, loss_weights, optimizer_gr
 from .config import DEFAULT_CONFIG, Stage2Config, configure_deepspeed, validate_local_inputs
 from src.sft2_offload.zero2 import install_ordered_offload
 from src.sft2_offload.numerics import NumericalGuard
+from src.sft2_offload.skip import install_nonfinite_skip
 import shutil
 
 # Disable sendfile-based fast copy on shared filesystems.
@@ -108,8 +109,9 @@ def train(config):
     epoch_start, start_window = 0, 0
     if config.resume:
         epoch_start, start_window = load_training(engine, config.resume, signature, source, teacher_hash)
-    numerics = NumericalGuard(output, device)
+    numerics = NumericalGuard(output, device, skip_nonfinite_gradients=config.skip_nonfinite_gradients)
     engine.optimizer._sft2_numerics = numerics
+    install_nonfinite_skip(engine, numerics)
     numerics.install_trajectory(student)
     numerics.context = {"stage": "startup", "resume": config.resume, "seed": config.seed}
     numerics.check_state(engine.optimizer, "startup")
@@ -124,6 +126,10 @@ def train(config):
             "gradient_reduction": "ordered_auxiliary_then_student_cpu_offload",
             "optimizer_offload": "cpu", "optimizer": "DeepSpeedCPUAdam",
             "numerical_protection": "fp64_offload_norm_and_synchronized_finite_checks_v1",
+            "skip_nonfinite_gradients": config.skip_nonfinite_gradients,
+            "optimizer_step_policy": "skip_invalid_window_at_accumulation_boundary"
+                                     if config.skip_nonfinite_gradients else "fail_on_nonfinite",
+            "global_step_semantics": "attempted_accumulation_windows",
             "numerical_logs": str(output / "numerics"),
             "memory_budget": memory_budget(student, visual),
             "effective_batch": world() * config.micro_batch_size * config.gradient_accumulation_steps,
@@ -168,6 +174,8 @@ def train(config):
             torch.cuda.reset_peak_memory_stats()
             before_step, pending_peak_bytes = engine.global_steps, 0
             window_records = [item.get("record_ids", []) for item in window]
+            numerics.begin_window()
+            window_skipped = False
             for microbatch, cpu_batch in enumerate(window):
                 numerics.begin(before_step + 1, epoch, window_index, microbatch,
                                cpu_batch, window_records)
@@ -188,7 +196,9 @@ def train(config):
                     numerics.check_state(engine.optimizer, "before_update")
                 engine.step()
                 if microbatch == config.gradient_accumulation_steps - 1:
-                    numerics.check_state(engine.optimizer, "after_update")
+                    window_skipped = (config.skip_nonfinite_gradients
+                                      and bool(getattr(engine.optimizer, "overflow", False)))
+                    numerics.check_state(engine.optimizer, "after_skip" if window_skipped else "after_update")
                 del losses, loss, features, batch
             if engine.global_steps != before_step + 1:
                 raise RuntimeError("DeepSpeed accumulation did not produce one optimizer step per window")
@@ -203,15 +213,22 @@ def train(config):
             if dist.is_initialized():
                 dist.all_reduce(perf, op=dist.ReduceOp.MAX)
             seconds, peak_gib, pending_peak_gib = perf.tolist()
-            if rank() == 0 and (engine.global_steps % config.log_steps == 0 or engine.global_steps == 1):
+            if rank() == 0 and (engine.global_steps % config.log_steps == 0
+                                or engine.global_steps == 1 or window_skipped):
                 record = {"step": engine.global_steps, "epoch": epoch, "next_window": window_index,
                           **{name + "_loss": means[name] for name in LOSS_NAMES},
                           "weighted_loss": sum(weights[name] * means[name] for name in LOSS_NAMES),
                           "loss_counts": counts, "samples": samples, "samples_per_second": samples / seconds,
                           "step_seconds": seconds, "data_seconds": data_seconds, "peak_allocated_gib": peak_gib,
                           "zero2_pending_grad_peak_gib": pending_peak_gib, "lr": scheduler.get_last_lr()}
+                if config.skip_nonfinite_gradients:
+                    skipped_windows = int(engine.skipped_steps)
+                    record.update(optimizer_step_skipped=window_skipped,
+                                  skipped_windows=skipped_windows,
+                                  successful_optimizer_steps=engine.global_steps - skipped_windows,
+                                  skipped_window_rate=skipped_windows / max(engine.global_steps, 1))
                 grad_norm = getattr(engine.optimizer, "_global_grad_norm", None)
-                if grad_norm is not None:
+                if grad_norm is not None and not window_skipped:
                     record["grad_norm_before_clip"] = float(grad_norm)
                 print(json.dumps(record), flush=True)
                 with (output / "metrics.jsonl").open("a", encoding="utf-8") as handle:
@@ -228,6 +245,10 @@ def train(config):
     primary_call(lambda: json_write(output / "completion.json", {
         "run_id": os.environ.get("ILVR_RUN_ID"),
         "finished_all_epochs": final_epoch >= config.epochs, "global_steps": engine.global_steps,
+        **({"skipped_windows": int(engine.skipped_steps),
+            "successful_optimizer_steps": engine.global_steps - int(engine.skipped_steps),
+            "skipped_window_rate": int(engine.skipped_steps) / max(engine.global_steps, 1)}
+           if config.skip_nonfinite_gradients else {}),
         "epoch": final_epoch, "next_window": final_window, "export": str(output / "export")}))
 
 

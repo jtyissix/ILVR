@@ -19,6 +19,9 @@ FORMAT = "sft2-kv-cache-v3"
 
 def resume_signature(config, dataset_hash, warmup_hash, teacher_hash):
     values = config.to_dict()
+    # Runtime failure handling can be enabled on legacy checkpoints without
+    # changing their model/data/optimizer signature or saved DeepSpeed config.
+    values.pop("skip_nonfinite_gradients", None)
     # Keep old non-detached resumes compatible, but reject a changed gradient rule.
     if not values.get("detach_history", False):
         values.pop("detach_history", None)

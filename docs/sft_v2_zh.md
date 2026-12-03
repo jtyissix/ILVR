@@ -32,6 +32,43 @@ Prepared 数据、subtask 采样和 teacher 缓存沿用原配置：有 teacher 
 
 新代码位于 `sft_v2/sft1`、`sft_v2/sft2`，配置为 `configs/sft_v2/sft1.json`、`configs/sft_v2/sft2.json`。下面的命令均在 ILVR 根目录执行，沿用原训练环境及 vendored Transformers。
 
+## SFT2 按 loss 定位异常梯度
+
+合并后的 `raw_gradient` 无法区分异常源自文本 CE、visual、action words 还是 action state。
+可在同一次前向图、同一组权重上分别检查四项 loss（以及组合 loss）对各个 action/visual
+latent 输入的梯度。默认关闭；下面只在第 12 次更新、第 3 个 microbatch 开启：
+
+```bash
+sbatch --export=ALL,ILVR_LOSS_PROBE_UPDATE=12,ILVR_LOSS_PROBE_MICROBATCH=2 scripts/v2/fix/sft2_reuse_sft1
+```
+
+在已分配 GPU 的交互环境也可以运行：
+
+```bash
+ILVR_LOSS_PROBE_UPDATE=12 ILVR_LOSS_PROBE_MICROBATCH=2 \
+python -m sft_v2.sft2.run --config configs/sft_v2/fix/sft2_reuse_sft1.json
+```
+
+代码需先同步到服务器。`update` 从 1 开始，`microbatch` 从 0 开始且小于梯度累积步数；
+环境变量应传给全部 ranks。保持原来的权重来源、数据、seed、GPU 数量与训练配置，
+并核对报告中的 `record_ids`，才能对应原故障样本。若没有第 11 步的完整 checkpoint，
+需要从原初始化重跑前 11 次更新；仅用 SFT1 权重测试该样本不等价于故障时的状态。
+
+输出位于原输出目录的 `numerics/loss-probe-*-update-00000012-micro-002-rank-*.json`，
+逐 loss 完成记录也会写入原来的 `rank-*.jsonl`，stdout 中搜索 `loss_probe_summary` 可得到
+每卡每项 loss 的简短摘要。报告含样本 ID、各项 loss 的权重与全局
+分母、`nonfinite_nodes`、`largest_finite_nodes`，以及每个 latent 节点的梯度最大绝对值和
+FP64 L2 范数。节点的 row/segment/step 均从 0 开始。比如 `objectives.visual` 下的
+action 节点异常，说明 visual loss 的梯度传到了 action 节点，不能据此归咎于 action loss。
+四项都有限但 combined 异常时，应检查组合后的梯度叠加。
+
+这是对非叶子激活的 VJP 诊断，不是各 loss 的完整参数梯度扫描；所有被观测节点有限也
+不能排除 decoder 内部或参数梯度处溢出。诊断保留计算图，不调用 optimizer step、不
+写参数 `.grad`，随后仍执行原来的完整 backward 和数值保护。只在目标 microbatch 增加
+最多五次反向遍历；不改变 loss、detach 规则或 checkpoint 签名。CPU 小模型已验证开启/
+关闭 activation checkpointing 时参数 hook 不触发、最终训练梯度不变；实际 CUDA、
+FlashAttention 和 DeepSpeed 环境仍需服务器验证。
+
 ## 模型变化
 
 当前 interaction 块从位置 b 开始时，其历史分支读取该样本所有 `position < b` 且 `attention_mask=true` 的 decoder hidden states。包括题目、题图、历史 CoT、结构 token、之前的 interaction，以及各阶段实际存在的 helper 图像状态或 action/visual latent。保留梯度，不截断、不压缩；不包含当前 interaction 块自身和未来内容。
