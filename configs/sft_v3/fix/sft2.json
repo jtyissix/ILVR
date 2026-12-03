@@ -49,7 +49,7 @@
   "num_gpus": null,
   "epochs": 2,
   "micro_batch_size": 1,
-  "gradient_accumulation_steps": 16,
+  "gradient_accumulation_steps": 4,
   "backbone_lr": 1e-05,
   "fusion_lr": 2e-05,
   "aux_decoder_lr": 1e-05,

@@ -1,11 +1,11 @@
 #!/bin/bash
-#SBATCH -J sft2_v2_detach
+#SBATCH -J sft2v2bs
 #SBATCH -N 1
 #SBATCH -p a01,h01
 #SBATCH -x g55,g89
 #SBATCH -c 64
-#SBATCH -o /home/fit/renjujty/WORK/log/stdout.%j.sft2_v2_detach
-#SBATCH -e /home/fit/renjujty/WORK/log/stderr.%j.sft2_v2_detach
+#SBATCH -o /home/fit/renjujty/WORK/log/stdout.%j.sft2v2bs
+#SBATCH -e /home/fit/renjujty/WORK/log/stderr.%j.sft2v2bs
 #SBATCH --no-requeue
 #SBATCH --gres=gpu:4
 #SBATCH --ntasks-per-node=1 #根据实际情况设置

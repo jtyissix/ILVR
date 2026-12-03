@@ -8,11 +8,12 @@ fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-JOB1=$(sbatch --parsable sft1)
-JOB2=$(sbatch --parsable --dependency=afterok:"$JOB1" sft2)
+#JOB1=$(sbatch --parsable sft1)
+#JOB2=$(sbatch --parsable --dependency=afterok:"$JOB1" sft2)
+JOB2=$(sbatch --parsable  sft2)
 JOB3=$(sbatch --parsable --dependency=afterok:"$JOB2" sft3)
 
 echo "All jobs submitted!"
-echo "Train1: $JOB1"
+
 echo "Train2: $JOB2 (afterok:$JOB1)"
 echo "Train3: $JOB3 (afterok:$JOB2)"
